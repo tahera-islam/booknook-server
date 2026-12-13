@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import express from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
@@ -63,6 +64,57 @@ app.get("/books", async (req, res) => {
     const books = await booksCollection.find().toArray();
 
     res.send(books);
+});
+
+app.get("/books/:id", async (req, res) => {
+    const id = req.params.id;
+
+    const database = client.db("booknook");
+    const booksCollection = database.collection("books");
+
+    const book = await booksCollection.findOne({
+        _id: new ObjectId(id),
+    });
+
+    if (!book) {
+        return res.status(404).send({
+            message: "Book not found!",
+        });
+    }
+
+    res.send(book);
+});
+
+app.patch("/books/:id", async (req, res) => {
+    const id = req.params.id;
+
+    const { title, author, image, category, description } = req.body;
+
+    const database = client.db("booknook");
+    const booksCollection = database.collection("books");
+
+    const result = await booksCollection.updateOne(
+        { _id: new ObjectId(id) },
+        {
+            $set: {
+                title,
+                author,
+                image,
+                category,
+                description,
+            },
+        }
+    );
+
+    if (result.matchedCount === 0) {
+        return res.status(404).send({
+            message: "Book not found!",
+        });
+    }
+
+    res.send({
+        message: "Book updated successfully!",
+    });
 });
 
 

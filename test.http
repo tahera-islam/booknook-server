@@ -5,6 +5,11 @@ POST http://localhost:5000/books
 
 GET http://localhost:5000/books
 
+### Get Single Book
+GET http://localhost:5000/books/6b1eb8aca194b8595e4ac0ab
+
+
+
 Content-Type: application/json
 
 {
@@ -14,3 +19,19 @@ Content-Type: application/json
     "category": "Self Development",
     "description": "A book about building good habits and breaking bad ones."
 }
+
+
+### Update a Book
+PATCH http://localhost:5000/books/6b1eb8aca194b8595e4ac0ab
+Content-Type: application/json
+
+{
+    "title": "The Alchemist",
+    "author": "Paulo Coelho",
+    "image": "https://m.media-amazon.com/images/I/81ioPZFMeUL._UF1000,1000_QL80_.jpg",
+    "category": "Fiction",
+    "description": "An inspiring story about dreams, courage, and finding your destiny."
+}
+
+### Verify Updated Book
+GET http://localhost:5000/books/6b1eb8aca194b8595e4ac0ab

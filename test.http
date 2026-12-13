@@ -1,0 +1,16 @@
+POST http://localhost:5000/books
+
+
+### Get All Books
+
+GET http://localhost:5000/books
+
+Content-Type: application/json
+
+{
+    "title": "Atomic Habits",
+    "author": "James Clear",
+    "image": "https://example.com/atomic-habits.jpg",
+    "category": "Self Development",
+    "description": "A book about building good habits and breaking bad ones."
+}

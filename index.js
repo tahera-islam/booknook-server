@@ -1,10 +1,11 @@
 import { ObjectId } from "mongodb";
 import express from "express";
 import cors from "cors";
-import { toNodeHandler } from "better-auth/node";
+import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
 
 import { auth } from "./auth.js";
 import { client, connectToMongoDB } from "./db.js";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 
 const app = express();
@@ -24,9 +25,45 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
 
+const JWKS = createRemoteJWKSet(
+    new URL("/api/auth/jwks", process.env.BETTER_AUTH_URL)
+);
 
 
-app.post("/books", async (req, res) => {
+
+
+const verifyUser = async (req, res, next) => {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).send({
+            message: "Please login first!",
+        });
+    }
+
+    const token = authHeader.split(" ")[1];
+
+    const verifiedToken = await jwtVerify(token, JWKS, {
+        issuer: process.env.BETTER_AUTH_URL,
+        audience: process.env.BETTER_AUTH_URL,
+    }).catch(() => null);
+
+    if (!verifiedToken) {
+        return res.status(401).send({
+            message: "Invalid or expired token!",
+        });
+    }
+
+    req.user = verifiedToken.payload;
+
+    next();
+};
+
+
+
+
+
+app.post("/books", verifyUser, async (req, res) => {
     const { title, author, image, category, description } = req.body;
 
     if (!title || !author || !image || !category || !description) {
@@ -85,7 +122,7 @@ app.get("/books/:id", async (req, res) => {
     res.send(book);
 });
 
-app.patch("/books/:id", async (req, res) => {
+app.patch("/books/:id", verifyUser, async (req, res) => {
     const id = req.params.id;
 
     const { title, author, image, category, description } = req.body;
@@ -118,7 +155,7 @@ app.patch("/books/:id", async (req, res) => {
 });
 
 
-app.delete("/books/:id", async (req, res) => {
+app.delete("/books/:id", verifyUser, async (req, res) => {
     const id = req.params.id;
 
     const database = client.db("booknook");

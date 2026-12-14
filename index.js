@@ -118,6 +118,28 @@ app.patch("/books/:id", async (req, res) => {
 });
 
 
+app.delete("/books/:id", async (req, res) => {
+    const id = req.params.id;
+
+    const database = client.db("booknook");
+    const booksCollection = database.collection("books");
+
+    const result = await booksCollection.deleteOne({
+        _id: new ObjectId(id),
+    });
+
+    if (result.deletedCount === 0) {
+        return res.status(404).send({
+            message: "Book not found!",
+        });
+    }
+
+    res.send({
+        message: "Book deleted successfully!",
+    });
+});
+
+
 
 app.get("/", (req, res) => {
     res.send({ message: "Server is running fine!" });

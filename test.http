@@ -35,3 +35,11 @@ Content-Type: application/json
 
 ### Verify Updated Book
 GET http://localhost:5000/books/6b1eb8aca194b8595e4ac0ab
+
+
+### Delete a Book
+DELETE http://localhost:5000/books/6b1eb8aca194b8595e4ac0ab
+
+
+### Verify Deleted Book
+GET http://localhost:5000/books/6b1eb8aca194b8595e4ac0ab

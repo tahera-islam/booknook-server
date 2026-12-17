@@ -42,11 +42,15 @@ const verifyUser = async (req, res, next) => {
     }
 
     const token = authHeader.split(" ")[1];
+ 
 
     const verifiedToken = await jwtVerify(token, JWKS, {
         issuer: process.env.BETTER_AUTH_URL,
         audience: process.env.BETTER_AUTH_URL,
-    }).catch(() => null);
+    }).catch((error) => {
+        console.log("JWT Verification Error:", error);
+        return null;
+    });
 
     if (!verifiedToken) {
         return res.status(401).send({
@@ -63,16 +67,20 @@ const verifyUser = async (req, res, next) => {
 
 
 
+
 app.post("/books", verifyUser, async (req, res) => {
-    const { title, author, image, category, description } = req.body;
+    const { title, author, image, category, description, totalCopies } = req.body;
 
     if (!title || !author || !image || !category || !description) {
         return res.status(400).send({
             message: "Please provide all book information.",
         });
     }
-
-
+    if (!Number.isInteger(Number(totalCopies)) || Number(totalCopies) < 1) {
+        return res.status(400).send({
+            message: "Total copies must be a positive whole number."
+        });
+    }
 
     const database = client.db("booknook");
     const booksCollection = database.collection("books");
@@ -83,6 +91,12 @@ app.post("/books", verifyUser, async (req, res) => {
         image,
         category,
         description,
+        totalCopies: Number(totalCopies),
+        availableCopies: Number(totalCopies),
+
+        userId: req.user.sub,
+        userName: req.user.name,
+        userEmail: req.user.email,
         createdAt: new Date(),
     };
 
@@ -94,6 +108,19 @@ app.post("/books", verifyUser, async (req, res) => {
     });
 });
 
+app.get("/my-books", verifyUser, async (req, res) => {
+    const database = client.db("booknook");
+    const booksCollection = database.collection("books");
+
+    const myBooks = await booksCollection.find({
+        userId: req.user.sub,
+    }).toArray();
+
+    res.send(myBooks);
+});
+
+
+
 app.get("/books", async (req, res) => {
     const database = client.db("booknook");
     const booksCollection = database.collection("books");
@@ -102,6 +129,8 @@ app.get("/books", async (req, res) => {
 
     res.send(books);
 });
+
+
 
 app.get("/books/:id", async (req, res) => {
     const id = req.params.id;
@@ -131,7 +160,10 @@ app.patch("/books/:id", verifyUser, async (req, res) => {
     const booksCollection = database.collection("books");
 
     const result = await booksCollection.updateOne(
-        { _id: new ObjectId(id) },
+        {
+            _id: new ObjectId(id),
+            userId: req.user.sub,
+        },
         {
             $set: {
                 title,
@@ -163,6 +195,7 @@ app.delete("/books/:id", verifyUser, async (req, res) => {
 
     const result = await booksCollection.deleteOne({
         _id: new ObjectId(id),
+        userId: req.user.sub,
     });
 
     if (result.deletedCount === 0) {
@@ -182,13 +215,15 @@ app.get("/", (req, res) => {
     res.send({ message: "Server is running fine!" });
 });
 
-async function startServer() {
+const startServer = async () => {
     await connectToMongoDB();
 
     app.listen(PORT, () => {
         console.log(`Server is running at ${PORT}`);
     });
-}
+};
+
+startServer();
 
 
 

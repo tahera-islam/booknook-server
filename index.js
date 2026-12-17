@@ -120,6 +120,97 @@ app.get("/my-books", verifyUser, async (req, res) => {
 });
 
 
+app.post("/borrows", verifyUser, async (req, res) => {
+
+    const { bookId, returnDate } = req.body;
+
+    if (!bookId || !returnDate) {
+        return res.status(400).send({
+            message: "Book ID and return date are required."
+        });
+    }
+
+    if (!ObjectId.isValid(bookId)) {
+        return res.status(400).send({
+            message: "Invalid book ID."
+        });
+    }
+    const parsedReturnDate = new Date(returnDate);
+
+    if (
+        Number.isNaN(parsedReturnDate.getTime()) ||
+        parsedReturnDate <= new Date()
+    ) {
+        return res.status(400).send({
+            message: "Please provide a valid future return date."
+        });
+    }
+
+    // Database and Collections
+    const database = client.db("booknook");
+
+    const booksCollection = database.collection("books");
+    const borrowsCollection = database.collection("borrows");
+    const book = await booksCollection.findOne({
+        _id: new ObjectId(bookId),
+    });
+    if (!book) {
+        return res.status(404).send({
+            message: "Book not found."
+        }); 
+    }
+    if (book.availableCopies < 1) {
+        return res.status(400).send({
+            message: "Sorry, this book is currently unavailable."
+        });   
+    }
+    const existingBorrow = await borrowsCollection.findOne({
+        bookId: new ObjectId(bookId),
+        userId: req.user.sub,
+        status: "borrowed",
+    });
+
+    if (existingBorrow) {
+        return res.status(400).send({
+            message: "You have already borrowed this book."
+        });
+    }
+    const updateResult = await booksCollection.updateOne(
+        {
+            _id: new ObjectId(bookId),
+            availableCopies: { $gt: 0 },
+        },
+        {
+            $inc: { availableCopies: -1 },
+        }
+    );
+
+    if (updateResult.modifiedCount === 0) {
+        return res.status(400).send({
+            message: "No copies are currently available."
+        });
+    }
+    const newBorrow = {
+        bookId: new ObjectId(bookId),
+        bookTitle: book.title,
+        bookImage: book.image,
+
+        userId: req.user.sub,
+        userEmail: req.user.email,
+
+        borrowDate: new Date(),
+        returnDate: parsedReturnDate,
+
+        status: "borrowed",
+    };
+
+    const borrowResult = await borrowsCollection.insertOne(newBorrow);
+    res.status(201).send({
+        message: "Book borrowed successfully!",
+        insertedId: borrowResult.insertedId,
+    });
+
+});
 
 app.get("/books", async (req, res) => {
     const database = client.db("booknook");

@@ -42,7 +42,7 @@ const verifyUser = async (req, res, next) => {
     }
 
     const token = authHeader.split(" ")[1];
- 
+
 
     const verifiedToken = await jwtVerify(token, JWKS, {
         issuer: process.env.BETTER_AUTH_URL,
@@ -157,12 +157,12 @@ app.post("/borrows", verifyUser, async (req, res) => {
     if (!book) {
         return res.status(404).send({
             message: "Book not found."
-        }); 
+        });
     }
     if (book.availableCopies < 1) {
         return res.status(400).send({
             message: "Sorry, this book is currently unavailable."
-        });   
+        });
     }
     const existingBorrow = await borrowsCollection.findOne({
         bookId: new ObjectId(bookId),
@@ -211,6 +211,76 @@ app.post("/borrows", verifyUser, async (req, res) => {
     });
 
 });
+
+app.get("/borrows", verifyUser, async (req, res) => {
+
+    const database = client.db("booknook");
+
+    const borrowsCollection = database.collection("borrows");
+
+    const result = await borrowsCollection.find({
+        userId: req.user.sub,
+    }).toArray();
+
+    res.send(result);
+
+});
+
+
+app.delete("/borrows/:id", verifyUser, async (req, res) => {
+
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+        return res.status(400).send({
+            message: "Invalid borrow ID."
+        });
+    }
+
+    const database = client.db("booknook");
+
+    const borrowsCollection = database.collection("borrows");
+    const booksCollection = database.collection("books");
+
+    const borrow = await borrowsCollection.findOne({
+        _id: new ObjectId(id),
+        userId: req.user.sub,
+        status: "borrowed"
+    });
+
+    if (!borrow) {
+        return res.status(404).send({
+            message: "Borrow record not found."
+        });
+    }
+
+    await borrowsCollection.updateOne(
+        { _id: new ObjectId(id) },
+        {
+            $set: {
+                status: "returned",
+                actualReturnDate: new Date()
+            }
+        }
+    );
+
+    await booksCollection.updateOne(
+        { _id: borrow.bookId },
+        {
+            $inc: {
+                availableCopies: 1
+            }
+        }
+    );
+
+    res.send({
+        message: "Book returned successfully!"
+    });
+
+});
+
+
+
 
 app.get("/books", async (req, res) => {
     const database = client.db("booknook");

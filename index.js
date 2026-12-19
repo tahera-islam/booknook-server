@@ -384,9 +384,6 @@ const startServer = async () => {
     });
 };
 
-startServer();
-
-
 
 app.use((error, req, res, next) => {
     console.error(error);

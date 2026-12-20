@@ -23,5 +23,13 @@ export const auth = betterAuth({
         "https://booknook-navy.vercel.app"
     ],
 
+    advanced: {
+        defaultCookieAttributes: {
+            sameSite: "none",
+            secure: true,
+            httpOnly: true,
+        },
+    },
+
     plugins: [jwt()],
 });

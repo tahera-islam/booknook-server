@@ -13,12 +13,13 @@ const app = express();
 
 const PORT = 5000;
 
-app.use(
-    cors({
-        origin: "http://localhost:3000",
-        credentials: true,
-    })
-);
+app.use(cors({
+    origin: [
+        "http://localhost:3000",
+        "https://booknook-navy.vercel.app"
+    ],
+    credentials: true
+}));
 
 
 app.all("/api/auth/*splat", toNodeHandler(auth));
